@@ -101,7 +101,7 @@ const SERVICES = [
       const hp = healthProblem(res, body); if (hp) return hp
       let d; try { d = JSON.parse(body) } catch { return `Health check unreadable (HTTP ${res.status})` }
       if (!('apple' in d)) return snippet(res, body)
-      if (!d.apple) return null // Apple sync is not set up; nothing to watch
+      if (!d.apple) return 'Apple sync has never run. Add the APPLE_ID and APPLE_APP_PASSWORD secrets and the lad-apple-calendar Cron job in Supabase, then tap Sync now on LAD’s Calendar page'
       if (d.apple.ok === false) return 'The last Apple sync failed. Open LAD, Settings, Apple Calendar for the reason'
       return scheduleCheck(res, body, (x) => x.apple.lastRun, 15, 'Apple sync has not run in 15 minutes. Check the lad-apple-calendar job in Supabase Cron')
     },
