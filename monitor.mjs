@@ -1,6 +1,6 @@
 // LAD uptime checker. Runs every 5 minutes (GitHub Actions cron), probes each
-// service, updates status.json, and sends a push through ntfy when something goes
-// down or comes back up. Based on the Pulse status monitor.
+// service, updates status.json, and sends a push through LAD's own notifications when
+// something goes down or comes back up. Based on the Pulse status monitor.
 //
 // Env (set in the repo's Settings, Secrets and variables, Actions):
 //   SITE_URL                  variable: LAD's address, like https://lad-tay.vercel.app/
@@ -10,14 +10,12 @@
 //                             secret, so the website check can see the real app behind
 //                             Vercel Authentication. Without it the check only proves
 //                             Vercel is answering.
-//   NTFY_TOPIC                secret: ntfy topic to push to (no topic = no pushes)
-//   NTFY_SERVER               default https://ntfy.sh
 //   DASHBOARD_URL             link opened when you tap a notification
 //   STATE_FILE                path to status.json (default ./status.json)
 //   SECURITY_PASSPHRASE       secret: switches on the Security tab; its results are saved
 //                             encrypted with this passphrase (see security.mjs)
 //
-// `node monitor.mjs --test-notify` sends a test push and exits.
+// `node monitor.mjs --test-notify` sends a test push through LAD and exits.
 
 import { readFile, writeFile } from 'node:fs/promises';
 import { runSecurity } from './security.mjs';
@@ -29,8 +27,6 @@ const SITE_URL = (env.SITE_URL || '').trim();
 const SB = (env.SUPABASE_URL || '').trim().replace(/(\.supabase\.co)\/.*$/, '$1').replace(/\/$/, '');
 const KEY = (env.SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_ANON_KEY || '').trim();
 const BYPASS = (env.VERCEL_BYPASS || '').trim();
-const NTFY_SERVER = (env.NTFY_SERVER || 'https://ntfy.sh').replace(/\/$/, '');
-const NTFY_TOPIC = env.NTFY_TOPIC || '';
 const DASHBOARD_URL = env.DASHBOARD_URL || '';
 const CRON_SECRET = (env.LAD_CRON_SECRET || '').trim(); // same value as CRON_SECRET in Supabase; enables the outside-service checks
 const NOW = new Date();
@@ -201,31 +197,21 @@ function fmtDuration(ms) {
   return `${h}h ${m % 60}m`;
 }
 
-async function notify({ title, message, priority = 3, tags = [], tab = '' }) {
+/** Sends an alert to your phone through LAD's own notifications (the LAD app on your Home Screen), the same
+ *  way reminders arrive. LAD only sends it to your devices, and only if that kind is switched on in
+ *  LAD › Settings › Notifications. Urgent alerts come through quiet hours. Needs SUPABASE_URL and LAD_CRON_SECRET. */
+async function notify({ title, message, priority = 3, tab = '', kind = 'status' }) {
   const link = DASHBOARD_URL && tab ? `${DASHBOARD_URL}#${tab}` : DASHBOARD_URL;
-  // 1. Straight to your phone through LAD's own notifications (the LAD app on your Home Screen),
-  //    using the same push setup as your reminders. Needs SUPABASE_URL and LAD_CRON_SECRET.
-  if (SB && CRON_SECRET) {
-    try {
-      const r = await fetch(`${SB}/functions/v1/send-reminders`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-cron-secret': CRON_SECRET }, body: JSON.stringify({ alert: { title, body: message, url: link || '/' } }), signal: AbortSignal.timeout(TIMEOUT_MS) });
-      console.log(r.ok ? `LAD push sent: ${title}` : `LAD push failed: HTTP ${r.status} ${await r.text()}`);
-    } catch (e) { console.error(`LAD push failed: ${e.message}`) }
-  }
-  // 2. Also through ntfy, if you set NTFY_TOPIC (optional).
-  if (!NTFY_TOPIC) {
-    console.log(`[no NTFY_TOPIC] skipped ntfy: ${title}`);
-    return;
-  }
-  const res = await fetch(NTFY_SERVER, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      topic: NTFY_TOPIC, title, message, priority, tags,
-      ...(link ? { click: link } : {}),
-    }),
-  });
-  if (!res.ok) console.error(`ntfy push failed: HTTP ${res.status} ${await res.text()}`);
-  else console.log(`pushed: ${title}`);
+  if (!SB || !CRON_SECRET) { console.log(`[no SUPABASE_URL or LAD_CRON_SECRET] not sent: ${title}`); return; }
+  try {
+    const r = await fetch(`${SB}/functions/v1/send-reminders`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-cron-secret': CRON_SECRET }, body: JSON.stringify({ alert: { title, body: message, url: link || '/', kind, urgent: priority >= 5 } }), signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const text = await r.text();
+    let d = {}; try { d = JSON.parse(text) } catch { /* not JSON */ }
+    if (!r.ok) console.error(`LAD push failed: HTTP ${r.status} ${text.slice(0, 200)}`);
+    else if (d.muted) console.log(`LAD push muted by your settings: ${title}`);
+    else if (!d.sent) console.log(`LAD push reached no device${d.note ? ` (${d.note})` : ''}: ${title}`);
+    else console.log(`LAD push sent to ${d.sent} ${d.sent === 1 ? 'device' : 'devices'}: ${title}`);
+  } catch (e) { console.error(`LAD push failed: ${e.message}`) }
 }
 
 async function loadState() {
@@ -238,7 +224,7 @@ async function loadState() {
 
 async function main() {
   if (process.argv.includes('--test-notify')) {
-    await notify({ title: 'LAD Status test', message: 'Push notifications are working.', tags: ['bell'] });
+    await notify({ title: 'LAD Status test', message: 'Outage alerts will arrive like this.', priority: 5 });
     return;
   }
 
@@ -321,7 +307,7 @@ async function main() {
     await notify({
       title: downs.length === 1 ? `LAD ${downs[0].svc.name} is down` : `${downs.length} LAD services are down`,
       message: downs.map(a => `${a.svc.name}: ${a.r.error}`).join('\n') + hint,
-      priority: 5, tags: ['rotating_light'],
+      priority: 5,
     });
   }
   const still = alerts.filter(a => a.kind === 'still');
@@ -329,14 +315,14 @@ async function main() {
     await notify({
       title: still.length === 1 ? `LAD ${still[0].svc.name} is still down` : `${still.length} LAD services are still down`,
       message: still.map(a => `${a.svc.name} (${fmtDuration(a.downFor)}): ${a.r.error}`).join('\n'),
-      priority: 4, tags: ['warning'],
+      priority: 4,
     });
   }
   if (ups.length) {
     await notify({
       title: ups.length === 1 ? `LAD ${ups[0].svc.name} is back up` : `${ups.length} LAD services recovered`,
       message: ups.map(a => `${a.svc.name} recovered after ${fmtDuration(a.downFor)} (${a.r.ms}ms)`).join('\n'),
-      priority: 3, tags: ['white_check_mark'],
+      priority: 3,
     });
   }
 }

@@ -343,6 +343,6 @@ export async function runSecurity({ SB, KEY, CRON_SECRET, SITE_URL, BYPASS, PASS
   // Pushes say what happened but nothing a stranger could use; details are behind the passphrase.
   const urgent = fresh.filter((a) => a.level === 'critical');
   const watch = fresh.filter((a) => a.level === 'warn');
-  if (urgent.length) await notify({ title: urgent.length === 1 ? `LAD security: ${urgent[0].title}` : `LAD security: ${urgent.length} urgent alerts`, message: urgent.map((a) => a.title).join('\n') + '\nOpen the Security tab for details.', priority: 5, tags: ['rotating_light'], tab: 'security' });
-  if (watch.length) await notify({ title: watch.length === 1 ? `LAD security: ${watch[0].title}` : `LAD security: ${watch.length} things to check`, message: watch.map((a) => a.title).join('\n'), priority: 4, tags: ['shield'], tab: 'security' });
+  if (urgent.length) await notify({ title: urgent.length === 1 ? `LAD security: ${urgent[0].title}` : `LAD security: ${urgent.length} urgent alerts`, message: urgent.map((a) => a.title).join('\n') + '\nOpen the Security tab for details.', priority: 5, tab: 'security', kind: 'security' });
+  if (watch.length) await notify({ title: watch.length === 1 ? `LAD security: ${watch[0].title}` : `LAD security: ${watch.length} things to check`, message: watch.map((a) => a.title).join('\n'), priority: 4, tab: 'security', kind: 'security' });
 }

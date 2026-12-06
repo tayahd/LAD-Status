@@ -10,7 +10,7 @@ Uptime monitor and status dashboard for LAD (life admin app), kept separate from
 - **Not checked:** live sync between devices (Supabase Realtime). If sign-in and the database are up, sync normally is too.
 - **Data:** written to `status.json` on the `data` branch (one commit, force-pushed each run).
 - **Dashboard:** `index.html`, served by GitHub Pages at https://tayahd.github.io/lad-status/
-- **Push alerts:** sent to your phone through LAD's own notifications (needs `LAD_CRON_SECRET`), and through [ntfy](https://ntfy.sh) too if you set `NTFY_TOPIC`. A failure is retried after 15s before it counts as down. You get an urgent push when a service goes down and a normal one when it recovers. If every Supabase check is down at once, the push reminds you the project may be paused.
+- **Push alerts:** sent to your phone through LAD's own notifications, the same way reminders arrive (needs `LAD_CRON_SECRET`). Only your devices get them, and you choose which kinds in LAD › Settings › Notifications. A failure is retried after 15s before it counts as down. You get an urgent push when a service goes down and a normal one when it recovers. If every Supabase check is down at once, the push reminds you the project may be paused.
 
 ## Settings (repo Settings, Secrets and variables, Actions)
 
@@ -19,16 +19,13 @@ Uptime monitor and status dashboard for LAD (life admin app), kept separate from
 | Variable | `SITE_URL` | LAD's address from Vercel, Settings, Domains, like `https://lad-tay.vercel.app/` |
 | Variable | `SUPABASE_URL` | LAD's Supabase Project URL |
 | Secret | `SUPABASE_PUBLISHABLE_KEY` | LAD's publishable key (`sb_publishable_...`). Never the secret or service_role key |
-| Secret | `NTFY_TOPIC` | a new ntfy topic for LAD, separate from Pulse's |
 | Secret | `VERCEL_BYPASS` | optional: Vercel, Settings, Deployment Protection, Protection Bypass for Automation |
 | Secret | `LAD_CRON_SECRET` | the same value as `CRON_SECRET` in Supabase |
 | Secret | `SECURITY_PASSPHRASE` | switches on the Security tab: a long random passphrase you keep in your password manager |
 
 ## Phone setup
-1. In the **ntfy** app, tap **+** and subscribe to the LAD topic (server: ntfy.sh).
-2. Actions, Monitor, *Run workflow*, tick "Send a test push notification".
-
-Keep the topic name private. Anyone who knows it can read or send to it.
+1. Turn on notifications in LAD on your iPhone (open LAD from its Home Screen icon › Settings › Notifications).
+2. Actions › Monitor › *Run workflow*, tick "Send a test notification".
 
 ## Upkeep
 - The schedule runs on GitHub alone: no cron-job.org job and no token to expire. GitHub can start scheduled runs a few minutes late when it is busy.
@@ -38,7 +35,7 @@ Keep the topic name private. Anyone who knows it can read or send to it.
 ## Local run
 ```
 SITE_URL=... SUPABASE_URL=... SUPABASE_PUBLISHABLE_KEY=... node monitor.mjs   # writes ./status.json, prints results
-NTFY_TOPIC=... node monitor.mjs --test-notify
+SUPABASE_URL=... LAD_CRON_SECRET=... node monitor.mjs --test-notify
 python3 -m http.server                                                        # dashboard reads ./status.json locally
 ```
 

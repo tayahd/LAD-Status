@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       test_notification:
-        description: Send a test push notification instead of checking
+        description: Send a test notification to your phone (through LAD) instead of checking
         type: boolean
         default: false
       security_now:
@@ -58,7 +58,6 @@ jobs:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
           VERCEL_BYPASS: ${{ secrets.VERCEL_BYPASS }}
-          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           LAD_CRON_SECRET: ${{ secrets.LAD_CRON_SECRET }}
           SECURITY_PASSPHRASE: ${{ secrets.SECURITY_PASSPHRASE }}
           DASHBOARD_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
