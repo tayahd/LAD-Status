@@ -9,6 +9,7 @@
 // Sources:
 //   health?security=1 (x-cron-secret)  accounts, Supabase Auth audit events, requests LAD
 //                                       turned away, row level security, public buckets
+//   (the feed also carries wrong-password attempts from Supabase's auth logs and LAD's daily package scan)
 //   SUPABASE_URL/auth/v1/settings       whether new sign-ups are allowed
 //   SITE_URL response headers           LAD's browser security headers
 //   TLS certificates                    days until the website's and Supabase's certificates expire
@@ -77,6 +78,7 @@ const BAD = {
   signup: () => 'New sign-ups are open', accounts: () => 'More than one account exists', twostep: () => 'Two-step sign-in is off',
   rls: () => 'A table isn’t locked to its owner', buckets: () => 'File storage is public', setup: () => 'Security logging isn’t set up',
   feed: () => 'Security feed isn’t answering', headers: () => 'Browser security headers are missing',
+  deps: () => 'LAD has a high or critical vulnerability', pwlog: () => 'Wrong-password tracking is off',
   tls: (id) => `${id.slice(4)} certificate expires soon`,
 };
 
@@ -111,6 +113,20 @@ export function posture(input) {
       feed.publicBuckets.length ? `Public: ${feed.publicBuckets.join(', ')}.` : 'Uploaded files need a signed-in link.',
       'Supabase › Storage › the bucket › make it private.');
     if (feed.setupMissing) add('setup', 'Security logging is set up', false, 'warn', feed.setupMissing, feed.setupMissing);
+    const fs = feed.failedSignIns;
+    add('pwlog', 'Wrong-password tracking is on', Array.isArray(fs) ? true : null, 'warn',
+      Array.isArray(fs) ? 'Supabase’s auth logs are read every 15 minutes.' : fs?.error || 'Not set up, so password guessing can’t be spotted.',
+      'Supabase › Account › Access Tokens › create a token with only “analytics_logs_read”, then add it as the SUPABASE_ACCESS_TOKEN secret in Edge Functions.');
+    const dep = feed.dependencies;
+    const depAge = dep ? Math.floor((input.now - new Date(dep.at)) / DAY) : null;
+    if (!dep) add('deps', 'No known vulnerabilities in LAD’s packages', null, 'warn', 'No scan has arrived yet.', 'In the LAD repository on GitHub, add the SUPABASE_URL variable and LAD_CRON_SECRET secret, then Actions › Dependency scan › Run workflow.');
+    else if (depAge > 3) add('deps', 'No known vulnerabilities in LAD’s packages', null, 'warn', `The last scan was ${depAge} days ago.`, 'Check Actions › Dependency scan in the LAD repository.');
+    else {
+      const c = dep.counts || {};
+      add('deps', 'No known vulnerabilities in LAD’s packages', !c.critical && !c.high, c.critical ? 'critical' : 'warn',
+        c.critical || c.high ? `${c.critical || 0} critical and ${c.high || 0} high in ${dep.scanned ?? 'LAD’s'} packages.` : `${dep.scanned ?? 'All'} packages, no high or critical issues${c.moderate ? ` (${c.moderate} moderate)` : ''}.`,
+        'See Vulnerabilities below for the update that fixes each one, or merge Dependabot’s pull request.');
+    }
   } else add('feed', 'Security feed answering', false, 'warn', feed?.error || 'No answer from the health function.', 'Deploy the health function and check LAD_CRON_SECRET matches CRON_SECRET in Supabase.');
 
   if (headers) {
@@ -180,6 +196,32 @@ export function analyze(input, prev, now = new Date()) {
     if (rest.length >= 5) raise({ id: `blk-burst-${rest[rest.length - 1].at}`, level: 'warn', title: `${rest.length} requests turned away`, detail: summarizeBlocked(rest), at: rest[rest.length - 1].at });
   }
 
+  // Wrong passwords: the feed covers 24 hours, so earlier ones are carried over from last time.
+  const weekAgoIso = new Date(now - 7 * DAY).toISOString();
+  const fails = new Map((prev?.events || []).filter((e) => e.kind === 'failed' && e.at >= weekAgoIso).map((e) => [`${e.at}|${e.net}`, e]));
+  const lastFail = prev?.lastFailedAt || '';
+  const newFails = [];
+  for (const f of Array.isArray(feed?.failedSignIns) ? feed.failedSignIns : []) {
+    const k = `${f.at}|${f.net}`;
+    if (!fails.has(k)) fails.set(k, { at: f.at, kind: 'failed', action: 'failed', label: 'Wrong password', level: 'warn', net: f.net, newNet: false });
+    if (f.at > lastFail) newFails.push(f);
+  }
+  events.push(...fails.values());
+  if (!first && newFails.length >= 5) {
+    const strangers = new Set(newFails.filter((f) => f.net && !networks[f.net]).map((f) => f.net)).size;
+    const last = newFails.map((f) => f.at).sort().pop();
+    raise({ id: `pw-${last}`, level: newFails.length >= 20 ? 'critical' : 'warn', title: newFails.length >= 20 ? 'Many wrong-password attempts' : 'Possible password guessing',
+      detail: `${newFails.length} wrong passwords since the last check${strangers ? `, from ${strangers} ${strangers === 1 ? 'network' : 'networks'} that never signed in` : ''}. If it wasn’t you, make sure two-step sign-in is on and your password is long and unique.`, at: last });
+  }
+
+  // New high or critical vulnerabilities from LAD's daily package scan.
+  const dep = feed?.dependencies;
+  for (const it of dep?.items || []) {
+    if (!['critical', 'high'].includes(it.severity)) continue;
+    if (first) { sent.add(`vuln-${it.id}`); continue }
+    raise({ id: `vuln-${it.id}`, level: it.severity === 'critical' ? 'critical' : 'warn', title: `New ${it.severity} vulnerability in ${it.package}`, detail: `${it.cve || it.id}: ${it.title}. Fix: ${it.fix}.${it.dev ? ' Only in a build tool, not the app itself.' : ''}`, at: dep.at });
+  }
+
   // Posture: alert when something that was fine stops being fine.
   const checks = posture({ ...input, now });
   const before = Object.fromEntries((prev?.posture || []).map((p) => [p.id, p.ok]));
@@ -206,6 +248,8 @@ export function analyze(input, prev, now = new Date()) {
       networks: Object.values(networks).filter((n) => n.last >= weekAgo).length,
       newNetworks: Object.values(networks).filter((n) => n.first >= weekAgo).length,
       turnedAway: week.filter((e) => e.kind === 'blocked').length,
+      failedSignIns: week.filter((e) => e.kind === 'failed').length,
+      vulns: dep?.counts ? { ...dep.counts } : null,
       sessionsRenewed: feed?.refreshes ?? null,
       accounts: feed?.accounts?.count ?? null,
       lastSignIn: feed?.accounts?.lastSignIn ?? null,
@@ -214,6 +258,8 @@ export function analyze(input, prev, now = new Date()) {
     alerts: keptAlerts,
     events: events.slice(0, EVENTS_MAX),
     networks,
+    dependencies: dep || prev?.dependencies || null,
+    lastFailedAt: [lastFail, ...(Array.isArray(feed?.failedSignIns) ? feed.failedSignIns.map((f) => f.at) : [])].sort().pop(),
     lastEventAt: [lastSeen, authEvents.at(-1)?.at || '', blocked.at(-1)?.at || ''].sort().pop(),
     sent: [...sent].slice(-500),
     feedError: input.feed?.error,

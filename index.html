@@ -305,6 +305,7 @@
   .nets-row:last-child { border-bottom: 0; }
   .nets-row b { color: var(--text); font-weight: 600; }
   .nets-row.head { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); padding-top: 9px; padding-bottom: 9px; }
+  .inc-meta a { color: var(--accent); text-decoration: none; }
   .sec-note { color: var(--faint); font-size: 12px; line-height: 1.6; }
   .more { display: block; width: 100%; border: 0; border-top: 1px solid var(--border); background: none; color: var(--muted); font: 500 13px Inter, system-ui, sans-serif; padding: 10px; cursor: pointer; }
   @media (max-width: 560px) { .ev { grid-template-columns: 84px auto minmax(0, 1fr); padding: 10px 14px; } .ev .net { display: none; } .nets-row { grid-template-columns: 104px 1fr 54px; } .nets-row .first { display: none; } }
@@ -410,9 +411,10 @@
       <div class="kpis" id="sec-kpis"></div>
       <section><h2>Alerts <span>Last 30 days</span></h2><div class="incidents" id="sec-alerts"></div></section>
       <section><h2>Posture <span>Things that should always be true</span></h2><div class="incidents" id="sec-posture"></div></section>
+      <section><h2>Vulnerabilities <span id="sec-vuln-note">LAD’s packages, scanned daily</span></h2><div class="incidents" id="sec-vulns"></div></section>
       <section><h2>Activity <span>Last 7 days</span></h2><div class="chips" id="sec-filter" role="group" aria-label="Show"></div><div class="incidents" id="sec-events"></div></section>
       <section><h2>Networks <span>Fingerprints, not IP addresses</span></h2><div class="incidents" id="sec-nets"></div></section>
-      <p class="sec-note">Checked every 15 minutes from GitHub Actions and saved encrypted (AES-256) with your passphrase; it is decrypted only in this browser. Networks are one-way fingerprints made inside LAD, so the same Wi-Fi or mobile network always shows the same code but the address itself is never stored here. Supabase keeps sign-ins, sign-ups, password and two-step changes in its audit log; wrong-password attempts aren’t in it, so they don’t appear. Pushes come through LAD and ntfy.</p>
+      <p class="sec-note">Checked every 15 minutes from GitHub Actions and saved encrypted (AES-256) with your passphrase; it is decrypted only in this browser. Networks are one-way fingerprints made inside LAD, so the same Wi-Fi or mobile network always shows the same code but the address itself is never stored here. Supabase keeps sign-ins, sign-ups, password and two-step changes in its audit log; wrong-password attempts come from its auth logs when SUPABASE_ACCESS_TOKEN is set. Vulnerabilities come from a daily npm audit of LAD’s packages (GitHub’s advisory database, with CVE numbers from OSV.dev). Pushes come through LAD and ntfy.</p>
     </div>
   </div>
 
@@ -853,13 +855,13 @@
     $('sec-stale').textContent = age > 45 ? `These results are ${Math.round(age / 60) || 1}h old. Check the Monitor workflow in GitHub Actions is still running.` : '';
     if (s.feedError) { $('sec-stale').classList.add('show'); $('sec-stale').textContent = `The security feed didn’t answer last time: ${s.feedError}`; }
 
-    const k = s.kpis, twoStep = s.posture.find(p => p.id === 'twostep');
+    const k = s.kpis, v = k.vulns;
     $('sec-kpis').innerHTML = [
-      ['Sign-ins', k.signIns, '7 days', `last ${ago(k.lastSignIn)}`],
-      ['Networks', k.networks ?? k.newNetworks, '7 days', `${k.newNetworks} first seen this week`],
+      ['Sign-ins', k.signIns, '7 days', `last ${ago(k.lastSignIn)} · ${k.networks ?? 0} ${k.networks === 1 ? 'network' : 'networks'}`],
+      ['Wrong passwords', k.failedSignIns ?? '—', k.failedSignIns == null ? '' : '7 days', k.failedSignIns == null ? 'not set up' : 'refused sign-ins'],
       ['Turned away', k.turnedAway, '7 days', 'wrong keys or secrets'],
-      ['Accounts', k.accounts ?? '—', '', twoStep ? (twoStep.ok ? 'two-step on' : 'two-step off') : ''],
-    ].map(([l, v, u, sb]) => `<div class="kpi"><div class="label">${l}</div><div class="value">${esc(v)}${u ? `<small>${u}</small>` : ''}</div><div class="sub">${esc(sb)}</div></div>`).join('');
+      ['Vulnerabilities', v ? (v.critical || 0) + (v.high || 0) : '—', v ? 'high+' : '', v ? `${v.critical || 0} critical · ${v.high || 0} high · ${v.moderate || 0} moderate` : 'no scan yet'],
+    ].map(([l, val, u, sb]) => `<div class="kpi"><div class="label">${l}</div><div class="value">${esc(val)}${u ? `<small>${u}</small>` : ''}</div><div class="sub">${esc(sb)}</div></div>`).join('');
 
     $('sec-alerts').innerHTML = s.alerts.length ? s.alerts.slice(0, showAll ? 60 : 8).map(a => `
       <div class="inc"><span class="lv ${a.level}"></span><div class="inc-body">
@@ -878,11 +880,26 @@
         ${p.fix ? `<div class="pos-fix"><b>Fix:</b> ${esc(p.fix)}</div>` : ''}
       </div></div>`).join('');
 
-    const groups = [['all', 'All'], ['signin', 'Sign-ins'], ['account', 'Account changes'], ['blocked', 'Turned away']];
+    const dep = s.dependencies;
+    $('sec-vuln-note').textContent = dep ? `${dep.scanned ?? ''} packages · scanned ${ago(dep.at)}` : 'LAD’s packages, scanned daily';
+    const RANK = { critical: 0, high: 1, moderate: 2, low: 3 };
+    const items = (dep?.items || []).slice().sort((a, b) => RANK[a.severity] - RANK[b.severity]);
+    const sev = l => l === 'critical' ? 'critical' : l === 'high' ? 'warn' : 'info';
+    const safeUrl = u => /^https:\/\/(github\.com|osv\.dev|nvd\.nist\.gov)\//.test(u || '') ? u : '';
+    $('sec-vulns').innerHTML = !dep ? empty('No scan yet. It arrives once the Dependency scan workflow runs in the LAD repository.')
+      : items.length ? items.map(it => `
+        <div class="inc"><span class="lv ${sev(it.severity)}"></span><div class="inc-body">
+          <div class="inc-title">${esc(it.package)} <span class="pill ${sev(it.severity)}">${esc(it.severity[0].toUpperCase() + it.severity.slice(1))}</span>${it.dev ? ' <span class="pill info">Build tool only</span>' : ''}</div>
+          <div class="inc-meta">${safeUrl(it.url) ? `<a href="${esc(safeUrl(it.url))}" target="_blank" rel="noopener">${esc(it.cve || it.id)}</a>` : esc(it.cve || it.id)} · ${esc(it.title)}</div>
+          <div class="pos-fix"><b>Fix:</b> ${esc(it.fix)}</div>
+        </div></div>`).join('')
+      : empty(`No known vulnerabilities in LAD’s ${dep.scanned ?? ''} packages.`);
+
+    const groups = [['all', 'All'], ['signin', 'Sign-ins'], ['failed', 'Wrong passwords'], ['account', 'Account changes'], ['blocked', 'Turned away']];
     $('sec-filter').innerHTML = groups.map(([id, l]) => `<button data-f="${id}" aria-pressed="${filter === id}">${l}</button>`).join('');
     $('sec-filter').querySelectorAll('button').forEach(b => b.onclick = () => { filter = b.dataset.f; render(); });
     const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
-    const evs = s.events.filter(e => e.at >= weekAgo).filter(e => filter === 'all' || (filter === 'blocked' ? e.kind === 'blocked' : e.kind === 'auth' && (filter === 'account' ? ACCOUNT.has(e.action) : SIGN_IN.has(e.action))));
+    const evs = s.events.filter(e => e.at >= weekAgo).filter(e => filter === 'all' || (filter === 'blocked' || filter === 'failed' ? e.kind === filter : e.kind === 'auth' && (filter === 'account' ? ACCOUNT.has(e.action) : SIGN_IN.has(e.action))));
     $('sec-events').innerHTML = evs.length ? evs.slice(0, 80).map(e => `
       <div class="ev"><time datetime="${esc(e.at)}">${day.format(new Date(e.at))}</time><span class="lv ${e.level === 'info' ? 'ok' : e.level}"></span>
         <span class="ev-label">${esc(e.label)}${e.kind === 'blocked' ? `<small>${esc(e.action)}</small>` : ''}${e.newNet ? ' <span class="new">new network</span>' : ''}</span>${netChip(e.net)}</div>`).join('')

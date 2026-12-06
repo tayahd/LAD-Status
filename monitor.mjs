@@ -83,7 +83,10 @@ const SERVICES = [
     id: `fn-${fn}`, name: fn, group: 'Server functions', url: `${SB}/functions/v1/${fn}`, headers: sbHeaders,
     validate: (res, body) => {
       if (res.status === 404 || /NOT_FOUND|Requested function was not found/i.test(body)) return `Not deployed. Create the ${fn} function in Supabase`
-      if (res.status >= 500 || /BOOT_ERROR|WORKER_LIMIT/i.test(body)) return `Crashed (HTTP ${res.status}). Check its Logs in Supabase`
+      if (/BOOT_ERROR|WORKER_LIMIT|WORKER_ERROR|InvalidWorker/i.test(body)) return `Crashed (HTTP ${res.status}). Check its Logs in Supabase`
+      // A 5xx carrying LAD's own {"error": "..."} means the function started and answered: this check
+      // sends no real request, so the function saying what's missing is healthy. Only a bare 5xx is a crash.
+      if (res.status >= 500) { try { if (typeof JSON.parse(body).error === 'string') return null } catch { /* not LAD's answer */ } return `Crashed (HTTP ${res.status}). Check its Logs in Supabase` }
       return null
     },
   })),
