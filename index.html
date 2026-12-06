@@ -261,6 +261,53 @@
   .hgroup .h-row { padding: 6px 16px; }
   .hgroup .h-axis { padding: 0 16px 14px; }
   @media (max-width: 720px) { .srow { grid-template-columns: auto minmax(0, 1fr) auto; } .srow-spark, .srow-num { display: none; } .sg-blurb { display: none; } }
+  /* View tabs */
+  .tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); margin: -12px 0 20px; }
+  .tabs button { border: 0; background: none; color: var(--muted); font: 600 13px Inter, system-ui, sans-serif; padding: 7px 14px; border-radius: 9px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; }
+  .tabs button[aria-selected="true"] { background: var(--text); color: var(--bg); }
+  .tab-dot { width: 7px; height: 7px; border-radius: 50%; display: none; }
+  .tab-dot.watch { display: inline-block; background: var(--deg); }
+  .tab-dot.alert { display: inline-block; background: var(--down); }
+
+  /* Security */
+  .sec-lock { max-width: 420px; margin: 24px auto; text-align: center; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 28px 24px; box-shadow: var(--shadow); }
+  .sec-lock svg.big { width: 40px; height: 40px; color: var(--accent); margin-bottom: 8px; }
+  .sec-lock h1 { font-size: 20px; margin: 0 0 6px; letter-spacing: -.01em; }
+  .sec-lock p { color: var(--muted); font-size: 13px; margin: 0 0 18px; }
+  .sec-lock form { display: grid; gap: 10px; text-align: left; }
+  .sec-lock input[type=password] { width: 100%; font: 15px Inter, system-ui, sans-serif; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); }
+  .sec-lock label { font-size: 13px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+  .sec-lock .btn { justify-content: center; padding: 11px 14px; }
+  .sec-err { color: var(--down); font-size: 13px; min-height: 18px; }
+  .sec-hero-actions { margin-left: auto; align-self: flex-start; }
+  .lv { width: 10px; height: 10px; border-radius: 50%; margin-top: 6px; flex: none; background: var(--faint); }
+  .lv.critical, .lv.bad { background: var(--down); box-shadow: 0 0 0 4px var(--down-soft); }
+  .lv.warn { background: var(--deg); box-shadow: 0 0 0 4px var(--deg-soft); }
+  .lv.ok { background: var(--up); }
+  .pill.info { color: var(--muted); background: var(--surface-2); }
+  .pill.warn { color: var(--deg); background: var(--deg-soft); }
+  .pill.critical { color: var(--down); background: var(--down-soft); }
+  .pos-fix { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  .pos-fix b { color: var(--text); font-weight: 600; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .chips button { border: 1px solid var(--border); background: var(--surface); color: var(--muted); font: 500 12.5px Inter, system-ui, sans-serif; padding: 5px 11px; border-radius: 999px; cursor: pointer; }
+  .chips button[aria-pressed="true"] { color: var(--text); border-color: var(--text); }
+  .net { display: inline-flex; align-items: center; gap: 5px; font: 500 12px "JetBrains Mono", ui-monospace, monospace; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
+  .net i { width: 8px; height: 8px; border-radius: 50%; background: var(--h); }
+  .new { font-size: 11px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: .05em; }
+  .ev { display: grid; grid-template-columns: 96px auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 18px; border-bottom: 1px solid var(--border); font-size: 14px; }
+  .ev:last-child { border-bottom: 0; }
+  .ev time { color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .ev .lv { margin-top: 0; width: 8px; height: 8px; box-shadow: none; }
+  .ev-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ev-label small { color: var(--faint); margin-left: 6px; }
+  .nets-row { display: grid; grid-template-columns: 104px 1fr 1fr 70px; gap: 12px; align-items: center; padding: 11px 18px; border-bottom: 1px solid var(--border); font-size: 13px; color: var(--muted); }
+  .nets-row:last-child { border-bottom: 0; }
+  .nets-row b { color: var(--text); font-weight: 600; }
+  .nets-row.head { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); padding-top: 9px; padding-bottom: 9px; }
+  .sec-note { color: var(--faint); font-size: 12px; line-height: 1.6; }
+  .more { display: block; width: 100%; border: 0; border-top: 1px solid var(--border); background: none; color: var(--muted); font: 500 13px Inter, system-ui, sans-serif; padding: 10px; cursor: pointer; }
+  @media (max-width: 560px) { .ev { grid-template-columns: 84px auto minmax(0, 1fr); padding: 10px 14px; } .ev .net { display: none; } .nets-row { grid-template-columns: 104px 1fr 54px; } .nets-row .first { display: none; } }
 </style>
 </head>
 <body>
@@ -281,6 +328,12 @@
     </div>
   </header>
 
+  <nav class="tabs" role="tablist" aria-label="View">
+    <button role="tab" id="tab-status" data-view="status" aria-selected="true">Status</button>
+    <button role="tab" id="tab-security" data-view="security" aria-selected="false">Security <span class="tab-dot" id="sec-dot"></span></button>
+  </nav>
+
+  <div id="view-status">
   <div class="hero" id="hero">
     <div class="beacon" id="beacon"><i></i></div>
     <div>
@@ -328,6 +381,40 @@
       </div>
     </div>
   </section>
+
+  </div>
+
+  <div id="view-security" hidden>
+    <div class="sec-lock" id="sec-lock">
+      <svg class="big" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
+      <h1>Security</h1>
+      <p id="sec-lock-msg">Security details are encrypted, because this page is public. Enter the passphrase you saved as SECURITY_PASSPHRASE.</p>
+      <form id="sec-form" autocomplete="on">
+        <input type="text" name="username" value="LAD Status security" autocomplete="username" hidden>
+        <input type="password" id="sec-pass" autocomplete="current-password" placeholder="Passphrase" required>
+        <label><input type="checkbox" id="sec-remember"> Remember on this device</label>
+        <button class="btn" type="submit" id="sec-unlock">Unlock</button>
+        <div class="sec-err" id="sec-err" role="alert"></div>
+      </form>
+    </div>
+    <div id="sec-body" hidden>
+      <div class="hero" id="sec-hero">
+        <div class="beacon" id="sec-beacon"><i></i></div>
+        <div>
+          <h1 id="sec-headline">Security</h1>
+          <p id="sec-subline"></p>
+          <div class="stale" id="sec-stale"></div>
+        </div>
+        <button class="icon-btn sec-hero-actions" id="sec-lockbtn" title="Lock" aria-label="Lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
+      </div>
+      <div class="kpis" id="sec-kpis"></div>
+      <section><h2>Alerts <span>Last 30 days</span></h2><div class="incidents" id="sec-alerts"></div></section>
+      <section><h2>Posture <span>Things that should always be true</span></h2><div class="incidents" id="sec-posture"></div></section>
+      <section><h2>Activity <span>Last 7 days</span></h2><div class="chips" id="sec-filter" role="group" aria-label="Show"></div><div class="incidents" id="sec-events"></div></section>
+      <section><h2>Networks <span>Fingerprints, not IP addresses</span></h2><div class="incidents" id="sec-nets"></div></section>
+      <p class="sec-note">Checked every 15 minutes from GitHub Actions and saved encrypted (AES-256) with your passphrase; it is decrypted only in this browser. Networks are one-way fingerprints made inside LAD, so the same Wi-Fi or mobile network always shows the same code but the address itself is never stored here. Supabase keeps sign-ins, sign-ups, password and two-step changes in its audit log; wrong-password attempts aren’t in it, so they don’t appear. Pushes come through LAD and ntfy.</p>
+    </div>
+  </div>
 
   <footer id="footer">Checks run every 5 minutes from GitHub Actions.</footer>
 </div>
@@ -642,6 +729,175 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
   // Keep relative times fresh between fetches.
   setInterval(() => lastData && render(lastData), 30000);
+})();
+</script>
+<script>
+// Security tab: fetches security.json (encrypted by the monitor) and decrypts it here with your passphrase.
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+  const ago = iso => {
+    if (!iso) return '—';
+    const s = (new Date(iso) - Date.now()) / 1000, a = Math.abs(s);
+    if (a < 45) return 'just now';
+    if (a < 3600) return rtf.format(Math.round(s / 60), 'minute');
+    if (a < 86400) return rtf.format(Math.round(s / 3600), 'hour');
+    return rtf.format(Math.round(s / 86400), 'day');
+  };
+  const dt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const day = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  const STORE = 'lad-sec-pass';
+
+  // ---------- tabs (#security opens this tab, so alert taps land here) ----------
+  function show(view) {
+    const sec = view === 'security';
+    $('view-status').hidden = sec;
+    $('view-security').hidden = !sec;
+    $('tab-status').setAttribute('aria-selected', String(!sec));
+    $('tab-security').setAttribute('aria-selected', String(sec));
+    if (sec) load();
+  }
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+    history.replaceState(null, '', b.dataset.view === 'security' ? '#security' : location.pathname + location.search);
+    show(b.dataset.view);
+  });
+  addEventListener('hashchange', () => show(location.hash === '#security' ? 'security' : 'status'));
+
+  // ---------- data ----------
+  function url() {
+    const q = new URLSearchParams(location.search).get('data');
+    const bust = `t=${Date.now()}`;
+    if (q) return q.replace(/status\.json/, 'security.json') + (q.includes('?') ? '&' : '?') + bust;
+    const m = location.hostname.match(/^([^.]+)\.github\.io$/i);
+    if (m) {
+      const repo = location.pathname.split('/').filter(Boolean)[0] || `${m[1]}.github.io`;
+      return `https://raw.githubusercontent.com/${m[1]}/${repo}/data/security.json?${bust}`;
+    }
+    return `security.json?${bust}`;
+  }
+  const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  async function decrypt(enc, pass) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(enc.salt), iterations: enc.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(enc.iv) }, key, b64(enc.data))));
+  }
+  const saved = () => { try { return sessionStorage.getItem(STORE) || localStorage.getItem(STORE) } catch { return null } };
+  function remember(pass, keep) {
+    try { sessionStorage.setItem(STORE, pass); if (keep) localStorage.setItem(STORE, pass); } catch {}
+  }
+  function forget() { try { sessionStorage.removeItem(STORE); localStorage.removeItem(STORE); } catch {} }
+
+  let state = null, filter = 'all', showAll = false, busy = false;
+  async function load(pass) {
+    if (busy) return;
+    pass = pass || saved();
+    if (!pass) return locked();
+    busy = true;
+    try {
+      const res = await fetch(url(), { cache: 'no-store' });
+      if (res.status === 404) return locked('The monitor hasn’t saved any security results yet. They appear within 15 minutes of adding SECURITY_PASSPHRASE.');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const file = await res.json();
+      if (file.setup) return locked(file.setup);
+      try { state = await decrypt(file.enc, pass) }
+      catch { forget(); return locked(null, 'That passphrase doesn’t open it. It must match SECURITY_PASSPHRASE in GitHub exactly.') }
+      return pass;
+    } catch (e) {
+      if (state) render(); else locked(null, `Couldn’t load security results (${e.message}).`);
+    } finally {
+      busy = false;
+      if (state) render();
+    }
+  }
+  function locked(msg, err) {
+    state = null;
+    $('sec-dot').className = 'tab-dot';
+    $('sec-lock').hidden = false; $('sec-body').hidden = true;
+    if (msg) $('sec-lock-msg').textContent = msg;
+    $('sec-err').textContent = err || '';
+  }
+  $('sec-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const pass = $('sec-pass').value;
+    $('sec-unlock').disabled = true; $('sec-err').textContent = 'Unlocking…';
+    const ok = await load(pass);
+    $('sec-unlock').disabled = false;
+    if (ok) { remember(pass, $('sec-remember').checked); $('sec-pass').value = ''; $('sec-err').textContent = ''; }
+  };
+  $('sec-lockbtn').onclick = () => { forget(); locked('Locked. Enter your passphrase to see security details again.'); };
+
+  // ---------- render ----------
+  const LEVEL = {
+    ok: ['var(--up)', 'No security concerns', 'Everything that should be true is true, and nothing unusual happened.'],
+    watch: ['var(--deg)', 'A few things to look at', 'Nothing urgent. The items in yellow below say what to check.'],
+    alert: ['var(--down)', 'Action needed', 'Something important changed or is set up unsafely. Start with the red items.'],
+  };
+  const netChip = h => h ? `<span class="net" style="--h:hsl(${Math.round(parseInt(h.slice(0, 2), 16) * 360 / 256)} 70% 55%)"><i></i>${esc(h)}</span>` : '<span class="net">unknown</span>';
+  const pill = l => `<span class="pill ${l}">${l === 'critical' ? 'Urgent' : l === 'warn' ? 'Check' : 'Info'}</span>`;
+  const empty = text => `<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>${esc(text)}</div>`;
+  const ACCOUNT = new Set(['user_signedup', 'user_invited', 'user_deleted', 'user_repeated_signup', 'user_recovery_requested', 'user_updated_password', 'user_modified', 'factor_unenrolled', 'factor_deleted', 'factor_in_progress', 'identity_unlinked']);
+  const SIGN_IN = new Set(['login', 'mfa_code_login', 'logout', 'token_revoked', 'challenge_created', 'verification_attempted']);
+
+  function render() {
+    const s = state;
+    $('sec-lock').hidden = true; $('sec-body').hidden = false;
+    $('sec-dot').className = 'tab-dot ' + (s.level === 'ok' ? '' : s.level);
+    const [c, head, sub] = LEVEL[s.level] || LEVEL.watch;
+    $('sec-beacon').style.setProperty('--c', c);
+    const failing = s.posture.filter(p => p.ok === false).length;
+    $('sec-headline').textContent = head;
+    $('sec-subline').textContent = `${sub} Checked ${ago(s.updatedAt)} · ${s.posture.length - failing} of ${s.posture.length} checks passing.`;
+    const age = (Date.now() - new Date(s.updatedAt)) / 60000;
+    $('sec-stale').classList.toggle('show', age > 45);
+    $('sec-stale').textContent = age > 45 ? `These results are ${Math.round(age / 60) || 1}h old. Check the Monitor workflow in GitHub Actions is still running.` : '';
+    if (s.feedError) { $('sec-stale').classList.add('show'); $('sec-stale').textContent = `The security feed didn’t answer last time: ${s.feedError}`; }
+
+    const k = s.kpis, twoStep = s.posture.find(p => p.id === 'twostep');
+    $('sec-kpis').innerHTML = [
+      ['Sign-ins', k.signIns, '7 days', `last ${ago(k.lastSignIn)}`],
+      ['Networks', k.networks ?? k.newNetworks, '7 days', `${k.newNetworks} first seen this week`],
+      ['Turned away', k.turnedAway, '7 days', 'wrong keys or secrets'],
+      ['Accounts', k.accounts ?? '—', '', twoStep ? (twoStep.ok ? 'two-step on' : 'two-step off') : ''],
+    ].map(([l, v, u, sb]) => `<div class="kpi"><div class="label">${l}</div><div class="value">${esc(v)}${u ? `<small>${u}</small>` : ''}</div><div class="sub">${esc(sb)}</div></div>`).join('');
+
+    $('sec-alerts').innerHTML = s.alerts.length ? s.alerts.slice(0, showAll ? 60 : 8).map(a => `
+      <div class="inc"><span class="lv ${a.level}"></span><div class="inc-body">
+        <div class="inc-title">${esc(a.title)} ${pill(a.level)}</div>
+        <div class="inc-meta">${dt.format(new Date(a.at))} · ${ago(a.at)}${a.net ? ' · ' + netChip(a.net) : ''}</div>
+        ${a.detail ? `<div class="pos-fix">${esc(a.detail)}</div>` : ''}
+      </div></div>`).join('') + (s.alerts.length > 8 && !showAll ? `<button class="more" id="sec-more">Show all ${s.alerts.length}</button>` : '')
+      : empty('No alerts in the last 30 days.');
+    const more = $('sec-more'); if (more) more.onclick = () => { showAll = true; render(); };
+
+    const order = p => p.ok === false ? (p.severity === 'critical' ? 0 : 1) : p.ok === null ? 2 : 3;
+    $('sec-posture').innerHTML = s.posture.slice().sort((a, b) => order(a) - order(b)).map(p => `
+      <div class="inc"><span class="lv ${p.ok ? 'ok' : p.ok === null ? '' : p.severity}"></span><div class="inc-body">
+        <div class="inc-title">${esc(p.name)} ${p.ok ? '' : p.ok === null ? '<span class="pill info">Unknown</span>' : pill(p.severity)}</div>
+        <div class="inc-meta">${esc(p.detail)}</div>
+        ${p.fix ? `<div class="pos-fix"><b>Fix:</b> ${esc(p.fix)}</div>` : ''}
+      </div></div>`).join('');
+
+    const groups = [['all', 'All'], ['signin', 'Sign-ins'], ['account', 'Account changes'], ['blocked', 'Turned away']];
+    $('sec-filter').innerHTML = groups.map(([id, l]) => `<button data-f="${id}" aria-pressed="${filter === id}">${l}</button>`).join('');
+    $('sec-filter').querySelectorAll('button').forEach(b => b.onclick = () => { filter = b.dataset.f; render(); });
+    const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
+    const evs = s.events.filter(e => e.at >= weekAgo).filter(e => filter === 'all' || (filter === 'blocked' ? e.kind === 'blocked' : e.kind === 'auth' && (filter === 'account' ? ACCOUNT.has(e.action) : SIGN_IN.has(e.action))));
+    $('sec-events').innerHTML = evs.length ? evs.slice(0, 80).map(e => `
+      <div class="ev"><time datetime="${esc(e.at)}">${day.format(new Date(e.at))}</time><span class="lv ${e.level === 'info' ? 'ok' : e.level}"></span>
+        <span class="ev-label">${esc(e.label)}${e.kind === 'blocked' ? `<small>${esc(e.action)}</small>` : ''}${e.newNet ? ' <span class="new">new network</span>' : ''}</span>${netChip(e.net)}</div>`).join('')
+      : empty('Nothing here in the last 7 days.');
+
+    const nets = Object.entries(s.networks || {}).sort((a, b) => b[1].last.localeCompare(a[1].last));
+    $('sec-nets').innerHTML = nets.length ? `<div class="nets-row head"><span>Network</span><span class="first">First sign-in</span><span>Last sign-in</span><span>Sign-ins</span></div>` + nets.slice(0, 20).map(([h, n]) => `
+      <div class="nets-row">${netChip(h)}<span class="first">${dt.format(new Date(n.first))}</span><span>${ago(n.last)}</span><b>${n.signIns}</b></div>`).join('')
+      : empty('No sign-ins recorded yet.');
+  }
+
+  show(location.hash === '#security' ? 'security' : 'status');
+  if (saved()) load(); // sets the tab's dot even while the Status tab is showing
+  setInterval(() => { if (!document.hidden && saved()) load(); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('view-security').hidden) load(); });
 })();
 </script>
 </body>

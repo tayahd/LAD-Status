@@ -14,10 +14,13 @@
 //   NTFY_SERVER               default https://ntfy.sh
 //   DASHBOARD_URL             link opened when you tap a notification
 //   STATE_FILE                path to status.json (default ./status.json)
+//   SECURITY_PASSPHRASE       secret: switches on the Security tab; its results are saved
+//                             encrypted with this passphrase (see security.mjs)
 //
 // `node monitor.mjs --test-notify` sends a test push and exits.
 
 import { readFile, writeFile } from 'node:fs/promises';
+import { runSecurity } from './security.mjs';
 
 const env = process.env;
 const STATE_FILE = env.STATE_FILE || './status.json';
@@ -32,7 +35,8 @@ const DASHBOARD_URL = env.DASHBOARD_URL || '';
 const CRON_SECRET = (env.LAD_CRON_SECRET || '').trim(); // same value as CRON_SECRET in Supabase; enables the outside-service checks
 const NOW = new Date();
 // Outside services each use a little of a monthly allowance, so they are checked less often:
-// TMDB and Unsplash every 30 minutes, AirLabs every 6 hours (its free plan allows about 1,000 calls a month).
+// TMDB, Unsplash and the news calendar every 30 minutes; AirLabs and SerpApi every 6 hours.
+// (SerpApi's check reads the account page, which doesn't use a search.)
 const DUE_HALF_HOUR = NOW.getUTCMinutes() % 30 < 5;
 const DUE_SIX_HOURS = NOW.getUTCHours() % 6 === 0 && NOW.getUTCMinutes() < 5;
 
@@ -75,7 +79,7 @@ const SERVICES = [
     },
   },
   // Server functions: anything but "not found" or a crash means the function is deployed and starting.
-  ...(SB ? ['send-reminders', 'apple-calendar-sync', 'flight-lookup', 'media-search', 'places', 'widget', 'health'] : []).map((fn) => ({
+  ...(SB ? ['send-reminders', 'apple-calendar-sync', 'flight-lookup', 'media-search', 'places', 'parse-confirmation', 'widget', 'health', 'bot-signal'] : []).map((fn) => ({
     id: `fn-${fn}`, name: fn, group: 'Server functions', url: `${SB}/functions/v1/${fn}`, headers: sbHeaders,
     validate: (res, body) => {
       if (res.status === 404 || /NOT_FOUND|Requested function was not found/i.test(body)) return `Not deployed. Create the ${fn} function in Supabase`
@@ -113,7 +117,8 @@ const SERVICES = [
     id: 'ext-weather', name: 'Weather (Open-Meteo)', group: 'Outside services', url: 'https://api.open-meteo.com/v1/forecast?latitude=41.88&longitude=-87.63&current=temperature_2m',
     validate: (res, body) => (res.ok && body.includes('temperature_2m') ? null : `HTTP ${res.status}`),
   },
-  ...[['tmdb', 'Posters (TMDB)', DUE_HALF_HOUR], ['unsplash', 'Trip photos (Unsplash)', DUE_HALF_HOUR], ['airlabs', 'Flights (AirLabs)', DUE_SIX_HOURS]]
+  ...[['tmdb', 'Posters (TMDB)', DUE_HALF_HOUR], ['unsplash', 'Trip photos (Unsplash)', DUE_HALF_HOUR], ['airlabs', 'Flights (AirLabs)', DUE_SIX_HOURS],
+    ['news', 'Trading news calendar', DUE_HALF_HOUR], ['serpapi', 'Store and Looks search (SerpApi)', DUE_SIX_HOURS]]
     .filter(([, , due]) => SB && CRON_SECRET && due)
     .map(([key, name]) => ({
       id: `ext-${key}`, name, group: 'Outside services', url: `${SB}/functions/v1/health?check=${key}`, headers: { ...healthHeaders, 'x-cron-secret': CRON_SECRET },
@@ -193,12 +198,13 @@ function fmtDuration(ms) {
   return `${h}h ${m % 60}m`;
 }
 
-async function notify({ title, message, priority = 3, tags = [] }) {
+async function notify({ title, message, priority = 3, tags = [], tab = '' }) {
+  const link = DASHBOARD_URL && tab ? `${DASHBOARD_URL}#${tab}` : DASHBOARD_URL;
   // 1. Straight to your phone through LAD's own notifications (the LAD app on your Home Screen),
   //    using the same push setup as your reminders. Needs SUPABASE_URL and LAD_CRON_SECRET.
   if (SB && CRON_SECRET) {
     try {
-      const r = await fetch(`${SB}/functions/v1/send-reminders`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-cron-secret': CRON_SECRET }, body: JSON.stringify({ alert: { title, body: message, url: DASHBOARD_URL || '/' } }), signal: AbortSignal.timeout(TIMEOUT_MS) });
+      const r = await fetch(`${SB}/functions/v1/send-reminders`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-cron-secret': CRON_SECRET }, body: JSON.stringify({ alert: { title, body: message, url: link || '/' } }), signal: AbortSignal.timeout(TIMEOUT_MS) });
       console.log(r.ok ? `LAD push sent: ${title}` : `LAD push failed: HTTP ${r.status} ${await r.text()}`);
     } catch (e) { console.error(`LAD push failed: ${e.message}`) }
   }
@@ -212,7 +218,7 @@ async function notify({ title, message, priority = 3, tags = [] }) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       topic: NTFY_TOPIC, title, message, priority, tags,
-      ...(DASHBOARD_URL ? { click: DASHBOARD_URL } : {}),
+      ...(link ? { click: link } : {}),
     }),
   });
   if (!res.ok) console.error(`ntfy push failed: HTTP ${res.status} ${await res.text()}`);
@@ -294,6 +300,11 @@ async function main() {
   state.intervalMinutes = 5;
   state.siteUrl = SITE_URL;
   await writeFile(STATE_FILE, JSON.stringify(state));
+
+  // Security tab (every 15 minutes, or now with --security). Its own failures never stop the uptime checks.
+  try {
+    await runSecurity({ SB, KEY, CRON_SECRET, SITE_URL, BYPASS, PASSPHRASE: (env.SECURITY_PASSPHRASE || '').trim(), notify, file: env.SECURITY_FILE || './security.json', force: process.argv.includes('--security') });
+  } catch (e) { console.error(`Security check failed: ${e.message}`) }
 
   const downs = alerts.filter(a => a.kind === 'down');
   const ups = alerts.filter(a => a.kind === 'up');

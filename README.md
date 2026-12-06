@@ -10,7 +10,7 @@ Uptime monitor and status dashboard for LAD (life admin app), kept separate from
 - **Not checked:** live sync between devices (Supabase Realtime). If sign-in and the database are up, sync normally is too.
 - **Data:** written to `status.json` on the `data` branch (one commit, force-pushed each run).
 - **Dashboard:** `index.html`, served by GitHub Pages at https://tayahd.github.io/lad-status/
-- **Push alerts:** sent through [ntfy](https://ntfy.sh). A failure is retried after 15s before it counts as down. You get an urgent push when a service goes down and a normal one when it recovers. If every Supabase check is down at once, the push reminds you the project may be paused.
+- **Push alerts:** sent to your phone through LAD's own notifications (needs `LAD_CRON_SECRET`), and through [ntfy](https://ntfy.sh) too if you set `NTFY_TOPIC`. A failure is retried after 15s before it counts as down. You get an urgent push when a service goes down and a normal one when it recovers. If every Supabase check is down at once, the push reminds you the project may be paused.
 
 ## Settings (repo Settings, Secrets and variables, Actions)
 
@@ -21,6 +21,8 @@ Uptime monitor and status dashboard for LAD (life admin app), kept separate from
 | Secret | `SUPABASE_PUBLISHABLE_KEY` | LAD's publishable key (`sb_publishable_...`). Never the secret or service_role key |
 | Secret | `NTFY_TOPIC` | a new ntfy topic for LAD, separate from Pulse's |
 | Secret | `VERCEL_BYPASS` | optional: Vercel, Settings, Deployment Protection, Protection Bypass for Automation |
+| Secret | `LAD_CRON_SECRET` | the same value as `CRON_SECRET` in Supabase |
+| Secret | `SECURITY_PASSPHRASE` | switches on the Security tab: a long random passphrase you keep in your password manager |
 
 ## Phone setup
 1. In the **ntfy** app, tap **+** and subscribe to the LAD topic (server: ntfy.sh).
@@ -29,7 +31,8 @@ Uptime monitor and status dashboard for LAD (life admin app), kept separate from
 Keep the topic name private. Anyone who knows it can read or send to it.
 
 ## Upkeep
-- GitHub pauses scheduled workflows in a repository with no activity for 60 days and emails you first. If it happens, open Actions, Monitor, and click **Enable workflow**.
+- The schedule runs on GitHub alone: no cron-job.org job and no token to expire. GitHub can start scheduled runs a few minutes late when it is busy.
+- GitHub pauses scheduled workflows in a repository with no activity for 60 days. The workflow re-enables itself once a day so that doesn't happen. If it ever does, open Actions, Monitor, and click **Enable workflow**.
 - This repository is public (free GitHub Pages and unlimited Actions minutes need that). `status.json` shows LAD's address and Supabase URL, both of which are public by design. Never commit a key.
 
 ## Local run
@@ -43,3 +46,23 @@ python3 -m http.server                                                        # 
 1. In the LAD project: run `supabase/0008_heartbeat.sql`, create the `health` function (JWT verification off), and update `send-reminders`.
 2. In this repository: Settings, Secrets and variables, Actions, New repository secret: `LAD_CRON_SECRET` = the same value as `CRON_SECRET` in Supabase. Without it, the TMDB, Unsplash and AirLabs checks are skipped (everything else still runs).
 3. Outside services are checked less often to save their allowances: TMDB and Unsplash every 30 minutes, AirLabs every 6 hours.
+
+## Security tab
+`security.mjs` runs from the monitor every 15 minutes (or now: Actions › Monitor › Run workflow › tick "Run the Security checks now").
+
+- **What it watches:**
+  - Sign-ins, sign-ups, password and two-step changes from Supabase Auth's audit log. A sign-in from a network it hasn't seen before is flagged.
+  - Requests LAD turned away, such as a wrong bot key or cron secret. A burst of 5 or more sends an alert.
+  - Posture:
+    - new sign-ups are off
+    - only one account exists
+    - two-step sign-in is on
+    - every table has row level security
+    - no public storage
+    - LAD's browser security headers are sent
+    - the website's and Supabase's certificates have more than 2 weeks left
+- **Alerts:** urgent pushes for new accounts, two-step removed, RLS off and open sign-ups; normal pushes for new networks, password changes and bursts of turned-away requests. Pushes name what happened; the details stay behind the passphrase.
+- **Privacy:** this repository is public, so `security.json` is saved **encrypted** (AES-256-GCM, key from your passphrase with PBKDF2-SHA256) and decrypted only in your browser. Networks are one-way fingerprints made by LAD's health function; IP addresses never leave Supabase. With no `SECURITY_PASSPHRASE`, nothing is saved.
+- **Needs:** `supabase/0009_security.sql` run in LAD's project, the latest `health` function, `LAD_CRON_SECRET`, `SUPABASE_PUBLISHABLE_KEY` (for the sign-up check) and `SECURITY_PASSPHRASE`.
+- **Changing the passphrase:** update the secret; the next run starts the history fresh, and you unlock with the new one.
+- Tests: `node --test security.test.mjs`.

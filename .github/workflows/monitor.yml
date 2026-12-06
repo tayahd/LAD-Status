@@ -9,6 +9,10 @@ on:
         description: Send a test push notification instead of checking
         type: boolean
         default: false
+      security_now:
+        description: Run the Security checks now (they normally run every 15 minutes)
+        type: boolean
+        default: false
 
 concurrency:
   group: monitor
@@ -45,6 +49,7 @@ jobs:
         run: |
           if git fetch --depth=1 origin data 2>/dev/null; then
             git show FETCH_HEAD:status.json > status.json
+            git show FETCH_HEAD:security.json > security.json 2>/dev/null || rm -f security.json
           fi
 
       - name: Run checks
@@ -55,18 +60,19 @@ jobs:
           VERCEL_BYPASS: ${{ secrets.VERCEL_BYPASS }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           LAD_CRON_SECRET: ${{ secrets.LAD_CRON_SECRET }}
+          SECURITY_PASSPHRASE: ${{ secrets.SECURITY_PASSPHRASE }}
           DASHBOARD_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
-        run: node monitor.mjs ${{ inputs.test_notification && '--test-notify' || '' }}
+        run: node monitor.mjs ${{ inputs.test_notification && '--test-notify' || '' }} ${{ inputs.security_now && '--security' || '' }}
 
-      # status.json lives on its own single-commit `data` branch so the main
-      # branch history (and the Pages site) isn't rebuilt every 5 minutes.
+      # status.json and security.json (encrypted) live on their own single-commit `data`
+      # branch so the main branch history (and the Pages site) isn't rebuilt every 5 minutes.
       - name: Save status
         if: ${{ !inputs.test_notification }}
         run: |
-          mkdir out && cp status.json out/ && cd out
+          mkdir out && cp status.json out/ && { [ -f security.json ] && cp security.json out/ || true; } && cd out
           git init -q -b data
           git config user.name "status-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add status.json
+          git add .
           git commit -qm "status $(date -u +%FT%TZ)"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
