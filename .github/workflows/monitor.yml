@@ -16,6 +16,7 @@ concurrency:
 
 permissions:
   contents: write
+  actions: write   # lets the run below keep this schedule switched on
 
 jobs:
   check:
@@ -23,6 +24,18 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
+
+      # GitHub switches off scheduled workflows in a repository with no activity for 60 days.
+      # Re-enabling this workflow once a day (it is already on, so nothing changes) counts as
+      # activity and keeps the 5-minute schedule running with no outside service or token.
+      - name: Keep the schedule switched on
+        if: ${{ github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(date -u +%H%M)" \< "0010" ]; then
+            gh api -X PUT "repos/${{ github.repository }}/actions/workflows/monitor.yml/enable" && echo "Schedule kept on"
+          fi
 
       - uses: actions/setup-node@v5
         with:
